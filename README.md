@@ -134,11 +134,29 @@ The sample's integer revision tracks the whole cup. Its clock is deterministic.
   preview from source with the application.
 - [Rust](src/lib.rs) and [Python](python/team.py) use the separate Fjell source
   previews pinned in [Cargo.toml](Cargo.toml) and [requirements.txt](requirements.txt).
-  The browser runs the same handlers through compiled TypeScript, WebAssembly
-  and Pyodide. Only the Python bridge runs SQLite in the browser.
+  The browser runs the same handlers through compiled TypeScript, Rust and
+  Pyodide. Only the Python bridge runs SQLite in the browser.
 - This is an educational application for the supplied fixtures. It supplies no
   production service, package release or automated migration. Check the
   [playbooks](docs/playbooks.md) before changing the model.
+
+### Running Rust in a browser
+
+The browser normally loads the WebAssembly build on the first Rust request.
+If WebAssembly is unavailable, traps or fails a fixture check, the browser can
+load a second build of the same Rust handler translated to JavaScript by
+Binaryen. WebKit 16.4 starts with this second build because repeated WebAssembly
+calls returned incomplete graphs in testing. The worker identifies the build in
+each successful Rust reply as `wasm` or `rust-js`. Both execute locally.
+
+To reproduce the graph explorer selection with native Rust, save the query
+from the [explorer](https://getfjell.com/graph.html?language=rust#run) and
+move `ledger-query.json` to this directory. Its `query`, `owner` and `directory`
+fields preserve the selection and both simulated access settings.
+
+```sh
+cargo run --locked -- --json < ledger-query.json
+```
 
 [Apache License 2.0](LICENSE). The browser build includes a third-party notice
 for redistributed code and the runtimes.

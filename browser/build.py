@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from importlib import metadata
@@ -17,8 +19,8 @@ OUT = ROOT / "out"
 TARGET = "wasm32-unknown-unknown"
 
 
-def cmd(*args: str | Path) -> str:
-    return subprocess.check_output(args, cwd=ROOT, text=True).strip()
+def cmd(*args: str | Path, env: dict[str, str] | None = None) -> str:
+    return subprocess.check_output(args, cwd=ROOT, text=True, env=env).strip()
 
 
 def bundle_python(output: Path) -> list[str]:
@@ -75,6 +77,76 @@ def bundle_python(output: Path) -> list[str]:
     return notices
 
 
+def portable_rust(output: Path, target_dir: Path) -> None:
+    """Translate the same Rust entry point for browsers without working Wasm."""
+    tools = ROOT / "node_modules/.bin"
+    # The JS backend has no externref or multivalue ABI. Build dependencies
+    # with the MVP calling convention and isolate them from the normal build.
+    # A fixed linear memory keeps wasm-bindgen's typed views valid in JS, where
+    # growing a translated memory would not detach the old ArrayBuffer.
+    memory = 8 * 1024 * 1024
+    cmd(
+        "cargo",
+        "rustc",
+        "--locked",
+        "--release",
+        "--lib",
+        "--target",
+        TARGET,
+        "--target-dir",
+        target_dir,
+        "--",
+        "-C",
+        f"link-arg=--initial-memory={memory}",
+        "-C",
+        f"link-arg=--max-memory={memory}",
+        env={**os.environ, "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS": "-Ctarget-cpu=mvp"},
+    )
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        raw = target_dir / TARGET / "release/fjell_example_team.wasm"
+        # Rust's precompiled standard library advertises features beyond MVP.
+        # Remove only the custom feature metadata for this translation so
+        # bindgen does not emit a multivalue/externref interface. The actual
+        # instruction stream is validated when wasm2js translates the module.
+        cmd(tools / "wasm-opt", "--strip-target-features", raw, "-o", work / "module.wasm")
+        cmd(
+            "wasm-bindgen",
+            "--target",
+            "bundler",
+            "--out-dir",
+            work,
+            "--no-typescript",
+            "--out-name",
+            "rust",
+            work / "module.wasm",
+        )
+        binary = work / "rust_bg.wasm"
+        cmd(
+            tools / "wasm2js",
+            binary,
+            "--enable-bulk-memory",
+            "--enable-sign-ext",
+            "--enable-nontrapping-float-to-int",
+            "--pedantic",
+            "-o",
+            work / "code.mjs",
+        )
+        # Bundle the unmodified bindgen loader against the ES module generated
+        # from the binary. There is no eval, compiler or wasm dependency at run time.
+        (work / "code.mjs").replace(binary)
+        cmd(
+            tools / "esbuild",
+            work / "rust.js",
+            "--bundle",
+            "--format=esm",
+            "--loader:.wasm=js",
+            "--target=es2020",
+            "--minify",
+            "--outfile=" + str(output / "rust-portable.mjs"),
+        )
+
+
 def bundle_rust(output: Path) -> list[str]:
     cmd("cargo", "build", "--locked", "--release", "--lib", "--target", TARGET)
     cargo = json.loads(
@@ -100,7 +172,19 @@ def bundle_rust(output: Path) -> list[str]:
         "rust",
         path,
     )
-    notices = []
+    portable_rust(output, Path(cargo["target_directory"]) / "portable")
+    digest = hashlib.sha256((output / "rust_bg.wasm").read_bytes()).digest()
+    integrity = "sha256-" + base64.b64encode(digest).decode("ascii")
+    runtime = (HERE / "rust-runtime.mjs").read_text()
+    if runtime.count("__WASM_INTEGRITY__") != 1:
+        raise ValueError("Expected one Rust integrity marker")
+    (output / "rust-runtime.mjs").write_text(runtime.replace("__WASM_INTEGRITY__", integrity))
+    binaryen = ROOT / "node_modules/binaryen"
+    version = json.loads((binaryen / "package.json").read_text())["version"]
+    notices = [
+        f"Rust JS build translated by Binaryen {version} https://github.com/WebAssembly/binaryen",
+        (binaryen / "LICENSE").read_text(),
+    ]
     seen = set()
     for dep in sorted(cargo["packages"], key=lambda p: p["name"]):
         folder = Path(dep["manifest_path"]).parent

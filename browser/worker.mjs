@@ -8,9 +8,8 @@ async function boot() {
     return ts.execute;
   }
   if (language === 'rust') {
-    const rs = await import('./rust.js');
-    await rs.default();
-    return (request) => JSON.parse(rs.execute(JSON.stringify(request)));
+    const { runRust } = await import('./rust-runtime.mjs');
+    return runRust;
   }
   if (language === 'python') {
     const index = new URL('./pyodide/', import.meta.url);
@@ -56,9 +55,26 @@ self.onmessage = async ({ data: { id, request } }) => {
     return;
   }
   try {
-    const result = await execute(request);
-    self.postMessage({ id, language, result });
+    const output = await execute(request);
+    if (language === 'rust') self.postMessage({ id, language, ...output });
+    else self.postMessage({ id, language, result: output });
   } catch (failure) {
+    if (language === 'rust') {
+      const safe = [
+        'BUDGET',
+        'INVALID_QUERY',
+        'WASM_UNAVAILABLE',
+        'WASM_DOWNLOAD',
+        'WASM_START',
+        'WASM_RUNTIME',
+        'WASM_TIMEOUT',
+      ];
+      self.postMessage({
+        id,
+        error: safe.includes(failure?.message) ? failure.message : 'WASM_RUNTIME',
+      });
+      return;
+    }
     const error =
       failure.code === 'BUDGET' || /budget|work limit/i.test(String(failure))
         ? 'BUDGET'

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from functools import partial
@@ -13,19 +14,56 @@ from playwright.sync_api import sync_playwright
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    def script(self, source):
+        body = source.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.path == "/favicon.ico":
             self.send_response(204)
             self.end_headers()
             return
+        # Test-only routes with the same relative imports as the real worker.
+        # Never add a fault switch or a request-controlled import to the product.
+        if self.path == "/disabled/worker.mjs?runtime=rust":
+            self.script(
+                "Object.defineProperty(self,'WebAssembly',{value:undefined});\n"
+                + (ROOT / "out/worker.mjs").read_text()
+            )
+            return
+        if self.path in {"/partial/rust.js", "/trap/rust.js"}:
+            fault = (
+                "throw new WebAssembly.RuntimeError('fixture');"
+                if self.path == "/trap/rust.js"
+                else "data.match.edges.appearances.nodes.pop();"
+            )
+            self.script(
+                """
+              import init, { execute as rust } from '../rust.js';
+              export default init;
+              export function execute(input) {
+                const data = JSON.parse(rust(input));
+                if (JSON.parse(input).changes) { %s }
+                return JSON.stringify(data);
+              }
+            """
+                % fault
+            )
+            return
+        if self.path.startswith(("/disabled/", "/partial/", "/trap/")):
+            self.path = "/" + self.path.split("/", 2)[2]
         super().do_GET()
 
     def log_message(self, *_):
         pass
 
 
-BATCH = """async ({language,inputs}) => {
- const worker = new Worker('worker.mjs?runtime='+language,{type:'module'});
+BATCH = """async ({language,inputs,prefix='',engines=[],errors=[]}) => {
+ const worker = new Worker(prefix+'worker.mjs?runtime='+language,{type:'module'});
  const result=[];
  try {
    for(const [id,request] of inputs.entries()){
@@ -35,14 +73,68 @@ BATCH = """async ({language,inputs}) => {
        worker.onerror=event=>{clearTimeout(alarm);fail(Error(event.message))};
        worker.postMessage({id,request});
      });
-     if(message.error || message.id!==id || message.language!==language) {
-       throw Error(language+' request '+id+' failed: '+JSON.stringify(message));
+     if(message.id!==id || message.error!==(errors[id]||undefined) ||
+       (!message.error && (message.language!==language ||
+         (engines[id] && message.engine!==engines[id])))) {
+       throw Error(language+' request '+id+' failed: '+(message.error||message.engine||'invalid response'));
      }
-     result.push(message.result);
+     result.push(message.error || message.result);
    }
    return result;
  } finally {worker.terminate()}
 }"""
+
+
+def check_rust(page, inputs, expected):
+    # Test identical inputs without a Wasm host. Repeated requests and a full
+    # command log exercise the fixed buffer in the translated build.
+    for prefix, engine in (("disabled/", "rust-js"), ("", "wasm")):
+        requests = inputs * 2
+        results = page.evaluate(
+            BATCH,
+            {
+                "language": "rust",
+                "prefix": prefix,
+                "inputs": requests,
+                "engines": [engine] * len(requests),
+            },
+        )
+        assert results == expected * 2, engine
+        budget = json.loads((ROOT / "fixtures/ledger-query.json").read_text())
+        budget["expand"]["statements"]["limit"] = 50
+        budget["expand"]["statements"]["expand"]["entries"]["limit"] = 50
+        invalid = {"task": "ledger", "query": {"root": "invalid"}}
+        limited = {"task": "ledger", "query": budget}
+        assert page.evaluate(
+            BATCH,
+            {
+                "language": "rust",
+                "prefix": prefix,
+                "inputs": [invalid, limited, {"task": "ledger"}],
+                "engines": [None, None, engine],
+                "errors": ["INVALID_QUERY", "BUDGET"],
+            },
+        ) == ["INVALID_QUERY", "BUDGET", expected[inputs.index({"task": "ledger"})]]
+        print(
+            f"{engine}: {len(requests)} matching queries plus validation and budget", flush=True
+        )
+    for fault in ("partial", "trap"):
+        commands = [
+            {"task": "ledger"},
+            {"task": "team", "changes": [], "directory": False},
+            {"task": "team", "changes": []},
+        ]
+        actual = page.evaluate(
+            BATCH,
+            {
+                "language": "rust",
+                "prefix": f"{fault}/",
+                "inputs": commands,
+                "engines": ["wasm", "rust-js", "rust-js"],
+            },
+        )
+        assert actual == [output([*ENGINES["typescript"], "--json"], req) for req in commands]
+        print(f"Recovered from {fault} without returning an incomplete match.", flush=True)
 
 
 def check(browser, origin, inputs, expected):
@@ -62,7 +154,14 @@ def check(browser, origin, inputs, expected):
     page.on("pageerror", lambda e: print("browser", e, flush=True))
     page.goto(origin)
     for language in ENGINES:
-        result = page.evaluate(BATCH, {"language": language, "inputs": inputs})
+        result = page.evaluate(
+            BATCH,
+            {
+                "language": language,
+                "inputs": inputs,
+                "engines": ["wasm"] * len(inputs) if language == "rust" else [],
+            },
+        )
         assert len(result) == len(expected)
         for index, (actual, native) in enumerate(zip(result, expected, strict=True)):
             assert actual == native, (index, language)
@@ -80,6 +179,7 @@ def check(browser, origin, inputs, expected):
             assert len(verified["registrations"]) == 9
             print(f"SQLite {verified['sqlite']} round trip matched", flush=True)
         print(f"{language}: {len(inputs)} cases match", flush=True)
+    check_rust(page, inputs, expected)
     assert all(method == "GET" and url.startswith(origin) for method, url in urls), urls
     assert not failed, failed
     page.close()

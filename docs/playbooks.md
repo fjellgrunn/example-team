@@ -75,6 +75,29 @@ The CI worker job uses Chromium. Run all three browsers for a release.
 Never execute arbitrary text supplied by the page. Requests contain structured
 data only, and the worker has no application service to contact.
 
+### Diagnose a Rust query
+
+1. Save the request as JSON. Replay it with `cargo run --locked -- --json`
+   on stdin. Verify both charges or all six appearances and the exact keys.
+   Turn off directory access and verify that every player edge is empty.
+2. Check `out/manifest.json` against the served files and the JavaScript and
+   WebAssembly media types. The loader verifies the binary and passes bytes to
+   bindgen. A browser with no streaming compiler can still use WebAssembly.
+3. Check the worker reply's `engine`. `wasm` and `rust-js` both come from
+   `src/lib.rs`. The second build uses the locked Binaryen tools at build time.
+   It uses an 8 MiB fixed memory for these bounded fixtures. Keep both builds
+   in the same hashed directory. The Rust modules accept JSON data only.
+4. Repeat a mix of contract cases on one worker and on fresh workers. A single
+   successful request missed a defect on WebKit 16.4. That version takes the
+   translated Rust path at startup. Retest it before removing the compatibility
+   check. Newer engines check the fixtures and can recover from a trap or
+   incomplete match without submitting a network request for user data.
+5. `tests/web.py` requires the normal Wasm path on the current test browsers.
+   It separately exercises the translated build, a truncated match and a trap
+   after startup. Invalid fields and exceeded budgets must remain rejections.
+   Keep the test-only fault routes out of the published worker. Update the
+   match and ledger checks in `browser/rust-runtime.mjs` when changing fixtures.
+
 ## Refresh the graph reader
 
 Use the commit in `typescript/vendor/graph-api/COMMIT`. With a clean matching

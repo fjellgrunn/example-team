@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "binaryen": "134.0.0",
     "esbuild": "0.28.2",
     "prettier": "3.10.3",
     "pyodide": "314.0.8",
