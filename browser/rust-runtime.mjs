@@ -87,11 +87,11 @@ function verified(execute, engine) {
 async function wasm(signal) {
   if (typeof WebAssembly === 'undefined' || typeof WebAssembly.instantiate !== 'function')
     throw Error('WASM_UNAVAILABLE');
-  // Two WebKit 16.4 builds returned *different* answers after warm-up and
-  // sometimes stalled, even after a passing cold check. Avoid starting Wasm
-  // on that narrowly identified engine. WebKit 17+ takes the normal path.
+  // WebKit 16.4 and 17.x could pass a cold probe and later stall, truncate a
+  // result or reject a valid request. Check desktop Safari and iOS WebViews
+  // before loading the binary. WebKit 18+ takes the normal path.
   const ua = navigator.userAgent;
-  if (/AppleWebKit\//.test(ua) && /(?:Version\/16\.4|OS 16_4)(?!\d)/.test(ua))
+  if (/AppleWebKit\//.test(ua) && /(?:Version\/|OS )(?:16|17)(?:[._\s]|$)/.test(ua))
     throw Error('WASM_RUNTIME');
   let rust, bytes;
   try {

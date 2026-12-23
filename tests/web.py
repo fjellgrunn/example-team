@@ -12,6 +12,12 @@ from threading import Thread
 from contract import ENGINES, ROOT, cases, output
 from playwright.sync_api import sync_playwright
 
+AGENTS = {
+    "ios16": "iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15",
+    "safari17": "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+    "safari18": "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15",
+}
+
 
 class Quiet(SimpleHTTPRequestHandler):
     def script(self, source):
@@ -29,6 +35,17 @@ class Quiet(SimpleHTTPRequestHandler):
             return
         # Test-only routes with the same relative imports as the real worker.
         # Never add a fault switch or a request-controlled import to the product.
+        profile = self.path.split("/", 2)[1]
+        if profile in AGENTS:
+            self.path = self.path.removeprefix("/" + profile)
+            if self.path == "/worker.mjs?runtime=rust":
+                self.script(
+                    "Object.defineProperty(navigator,'userAgent',{value:"
+                    + json.dumps(AGENTS[profile])
+                    + "});\n"
+                    + (ROOT / "out/worker.mjs").read_text()
+                )
+                return
         if self.path == "/disabled/worker.mjs?runtime=rust":
             self.script(
                 "Object.defineProperty(self,'WebAssembly',{value:undefined});\n"
@@ -129,6 +146,22 @@ def check_ledger_recovery(page):
 
 def check_rust(page, inputs, expected):
     check_ledger_recovery(page)
+    for profile, engine in (
+        ("ios16", "rust-js"),
+        ("safari17", "rust-js"),
+        ("safari18", "wasm"),
+    ):
+        commands = [{"task": "ledger"}, {"task": "team"}]
+        assert page.evaluate(
+            BATCH,
+            {
+                "language": "rust",
+                "prefix": profile + "/",
+                "inputs": commands,
+                "engines": [engine, engine],
+            },
+        ) == [expected[inputs.index(req)] for req in commands]
+        print(f"Compatibility rule for {profile} selected {engine}.", flush=True)
     # Test identical inputs without a Wasm host. Repeated requests and a full
     # command log exercise the fixed buffer in the translated build.
     for prefix, engine in (("disabled/", "rust-js"), ("", "wasm")):
@@ -223,6 +256,8 @@ def check(browser, origin, inputs, expected):
             print(f"SQLite {verified['sqlite']} round trip matched", flush=True)
         print(f"{language}: {len(inputs)} cases match", flush=True)
     check_rust(page, inputs, expected)
+    for profile in ("ios16", "safari17"):
+        assert not any(url.endswith("/" + profile + "/rust_bg.wasm") for _, url in urls)
     assert all(method == "GET" and url.startswith(origin) for method, url in urls), urls
     assert not failed, failed
     page.close()

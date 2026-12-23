@@ -88,9 +88,9 @@ data only, and the worker has no application service to contact.
    It uses an 8 MiB fixed memory for these bounded fixtures. Keep both builds
    in the same hashed directory. The Rust modules accept JSON data only.
 4. Repeat a mix of contract cases on one worker and on fresh workers. A single
-   successful request missed a defect on WebKit 16.4. That version takes the
-   translated Rust path at startup. Retest it before removing the compatibility
-   check. Newer engines check every ledger result against the visible fixture
+   successful request missed intermittent failures on WebKit 16.4 and 17.x.
+   Check both Safari and iOS version formats before removing the compatibility
+   guard. Both Rust builds check each ledger result against the visible fixture
    rows, selected fields, edges and page boundaries. Both builds check the
    historical appearances before returning a match. Recovery stays local.
 5. `tests/web.py` requires the normal Wasm path on the current test browsers.

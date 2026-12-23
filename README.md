@@ -145,8 +145,9 @@ The sample's integer revision tracks the whole cup. Its clock is deterministic.
 The browser normally loads the WebAssembly build on the first Rust request.
 If WebAssembly is unavailable, traps or fails a fixture check, the browser can
 load a second build of the same Rust handler translated to JavaScript by
-Binaryen. WebKit 16.4 starts with this second build because repeated WebAssembly
-calls returned incomplete graphs in testing. The worker identifies the build in
+Binaryen. Browsers reporting WebKit with Safari or iOS 16 or 17 start with
+this second build. In repeated tests some of those engines returned partial
+graphs or rejected a valid query after warm-up. The worker identifies the build in
 each successful Rust reply as `wasm` or `rust-js`. Both execute locally.
 
 To reproduce the graph explorer selection with native Rust, save the query
