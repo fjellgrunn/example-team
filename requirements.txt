@@ -1,0 +1,5 @@
+fjell-types @ git+https://github.com/fjellgrunn/python-types@deb16285d7f57ea5e4dc99bd98cae6e60ede4511
+fjell-core @ git+https://github.com/fjellgrunn/python-core@a52f559c3d45a30109ca53cae544a382e5309e34
+fjell-lib @ git+https://github.com/fjellgrunn/python-lib@de490f7139c5bb06c2ad94a1c955e20b31ee093d
+fjell-graph-api @ git+https://github.com/fjellgrunn/python-graph-api@e76f81feb8be8f5643b2227861fafd69dee9735c
+fjell-lib-fs @ git+https://github.com/fjellgrunn/python-lib-fs@0fe32363c9d360e31f6ad09454b572d5aa213c83

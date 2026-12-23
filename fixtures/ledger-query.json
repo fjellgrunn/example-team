@@ -1,0 +1,33 @@
+{
+  "root": {
+    "kt": "account",
+    "pk": "acct-7"
+  },
+  "select": [
+    "label"
+  ],
+  "expand": {
+    "statements": {
+      "select": [
+        "status"
+      ],
+      "limit": 2,
+      "expand": {
+        "entries": {
+          "select": [
+            "amountMinor",
+            "currency"
+          ],
+          "limit": 5,
+          "expand": {
+            "merchant": {
+              "select": [
+                "name"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,94 @@
+[
+  {
+    "key": {
+      "kt": "user",
+      "pk": "u-42"
+    },
+    "events": {
+      "created": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "updated": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "name": "Alex Morgan"
+  },
+  {
+    "key": {
+      "kt": "address",
+      "pk": "home",
+      "loc": [
+        {
+          "kt": "user",
+          "lk": "u-42"
+        }
+      ]
+    },
+    "events": {
+      "created": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "updated": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "city": "Bergen"
+  },
+  {
+    "key": {
+      "kt": "team",
+      "pk": "team-9"
+    },
+    "events": {
+      "created": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "updated": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "name": "Platform"
+  },
+  {
+    "key": {
+      "kt": "membership",
+      "pk": "alex-morgan",
+      "loc": [
+        {
+          "kt": "team",
+          "lk": "team-9"
+        }
+      ]
+    },
+    "events": {
+      "created": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "updated": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "refs": {
+      "user": {
+        "key": {
+          "kt": "user",
+          "pk": "u-42"
+        }
+      }
+    },
+    "role": "manager"
+  }
+]

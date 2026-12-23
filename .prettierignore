@@ -1,0 +1,6 @@
+typescript/vendor
+node_modules
+dist
+out
+target
+.venv

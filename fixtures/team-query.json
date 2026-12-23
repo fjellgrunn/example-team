@@ -1,0 +1,23 @@
+{
+  "root": {"kt": "match", "pk": "m42"},
+  "select": ["kickoff"],
+  "expand": {
+    "home": {"select": ["name"]},
+    "away": {"select": ["name"]},
+    "appearances": {
+      "select": ["shirt", "goals"], "limit": 6,
+      "expand": {
+        "registration": {
+          "select": ["position"],
+          "expand": {
+            "player": {"select": ["name"]},
+            "season": {
+              "select": ["division"],
+              "expand": {"team": {"select": ["name"]}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

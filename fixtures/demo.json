@@ -1,0 +1,9 @@
+{
+  "task": "team",
+  "changes": [
+    {"player":"p7", "to":"summit", "shirt":7, "revision":0},
+    {"player":"p7", "to":"summit", "shirt":12, "revision":0},
+    {"player":"p7", "to":"summit", "shirt":12, "revision":0},
+    {"player":"p7", "to":"summit", "shirt":11, "revision":1}
+  ]
+}
