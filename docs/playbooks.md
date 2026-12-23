@@ -90,11 +90,14 @@ data only, and the worker has no application service to contact.
 4. Repeat a mix of contract cases on one worker and on fresh workers. A single
    successful request missed a defect on WebKit 16.4. That version takes the
    translated Rust path at startup. Retest it before removing the compatibility
-   check. Newer engines check the fixtures and can recover from a trap or
-   incomplete match without submitting a network request for user data.
+   check. Newer engines check every ledger result against the visible fixture
+   rows, selected fields, edges and page boundaries. Both builds check the
+   historical appearances before returning a match. Recovery stays local.
 5. `tests/web.py` requires the normal Wasm path on the current test browsers.
-   It separately exercises the translated build, a truncated match and a trap
-   after startup. Invalid fields and exceeded budgets must remain rejections.
+   It exercises the translated build, a truncated match, a trap and three
+   ledger faults after startup. Check missing entries, a dropped continuation
+   and a merchant appearing without permission. Invalid fields and exceeded
+   budgets must remain rejections.
    Keep the test-only fault routes out of the published worker. Update the
    match and ledger checks in `browser/rust-runtime.mjs` when changing fixtures.
 

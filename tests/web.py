@@ -35,6 +35,26 @@ class Quiet(SimpleHTTPRequestHandler):
                 + (ROOT / "out/worker.mjs").read_text()
             )
             return
+        if self.path == "/ledger/rust.js":
+            self.script("""
+              import init, { execute as rust } from '../rust.js';
+              export default init;
+              export function execute(input) {
+                const request = JSON.parse(input);
+                const data = JSON.parse(rust(input));
+                if (request.task === 'ledger' && request.query) {
+                  const entries = data.edges.statements.nodes[0].edges.entries;
+                  if (!request.directory)
+                    entries.nodes[0].edges.merchant.nodes.push({fields:{name:'leak'}});
+                  else if (entries.nextOffset !== null)
+                    entries.nextOffset = null;
+                  else
+                    entries.nodes.length = 0;
+                }
+                return JSON.stringify(data);
+              }
+            """)
+            return
         if self.path in {"/partial/rust.js", "/trap/rust.js"}:
             fault = (
                 "throw new WebAssembly.RuntimeError('fixture');"
@@ -54,7 +74,7 @@ class Quiet(SimpleHTTPRequestHandler):
                 % fault
             )
             return
-        if self.path.startswith(("/disabled/", "/partial/", "/trap/")):
+        if self.path.startswith(("/disabled/", "/partial/", "/trap/", "/ledger/")):
             self.path = "/" + self.path.split("/", 2)[2]
         super().do_GET()
 
@@ -85,7 +105,30 @@ BATCH = """async ({language,inputs,prefix='',engines=[],errors=[]}) => {
 }"""
 
 
+def check_ledger_recovery(page):
+    # The four startup probes and the first real read all succeed. Only the
+    # next ledger read is damaged. The result must be checked before display.
+    for fault in ("empty entries", "truncated page", "denied merchant"):
+        query = json.loads((ROOT / "fixtures/ledger-query.json").read_text())
+        if fault == "truncated page":
+            query["expand"]["statements"]["expand"]["entries"]["limit"] = 1
+        request = {"task": "ledger", "query": query, "directory": fault != "denied merchant"}
+        commands = [{"task": "ledger"}, request, {"task": "ledger", "owner": False}]
+        actual = page.evaluate(
+            BATCH,
+            {
+                "language": "rust",
+                "prefix": "ledger/",
+                "inputs": commands,
+                "engines": ["wasm", "rust-js", "rust-js"],
+            },
+        )
+        assert actual == [output([*ENGINES["typescript"], "--json"], req) for req in commands]
+        print(f"Recovered from {fault} before displaying the ledger.", flush=True)
+
+
 def check_rust(page, inputs, expected):
+    check_ledger_recovery(page)
     # Test identical inputs without a Wasm host. Repeated requests and a full
     # command log exercise the fixed buffer in the translated build.
     for prefix, engine in (("disabled/", "rust-js"), ("", "wasm")):

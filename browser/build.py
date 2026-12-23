@@ -176,9 +176,24 @@ def bundle_rust(output: Path) -> list[str]:
     digest = hashlib.sha256((output / "rust_bg.wasm").read_bytes()).digest()
     integrity = "sha256-" + base64.b64encode(digest).decode("ascii")
     runtime = (HERE / "rust-runtime.mjs").read_text()
-    if runtime.count("__WASM_INTEGRITY__") != 1:
-        raise ValueError("Expected one Rust integrity marker")
-    (output / "rust-runtime.mjs").write_text(runtime.replace("__WASM_INTEGRITY__", integrity))
+    for marker in ("__WASM_INTEGRITY__", "__LEDGER_FIXTURE__"):
+        if runtime.count(marker) != 1:
+            raise ValueError(f"Expected one {marker} marker")
+    ledger = {
+        name: json.loads((ROOT / "fixtures" / f"ledger-{name}.json").read_text())
+        for name in ("items", "query")
+    }
+    if [r["key"]["kt"] for r in ledger["items"]] != [
+        "account",
+        "statement",
+        "entry",
+        "entry",
+        "merchant",
+    ]:
+        raise ValueError("Review the browser checks for the revised ledger fixture")
+    runtime = runtime.replace("__WASM_INTEGRITY__", integrity)
+    fixture = json.dumps(ledger, separators=(",", ":"))
+    (output / "rust-runtime.mjs").write_text(runtime.replace("__LEDGER_FIXTURE__", fixture))
     binaryen = ROOT / "node_modules/binaryen"
     version = json.loads((binaryen / "package.json").read_text())["version"]
     notices = [

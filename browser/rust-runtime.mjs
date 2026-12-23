@@ -1,6 +1,57 @@
 // Both modules are built from src/lib.rs. Prefer WebAssembly. A second build
 // translates the same Rust handler to static JavaScript for incompatible engines.
 const integrity = '__WASM_INTEGRITY__';
+const ledger = __LEDGER_FIXTURE__;
+
+function assertResult(valid) {
+  if (!valid) throw Error('WASM_RUNTIME');
+}
+
+function sameKey(a, b) {
+  const parents = a.loc ?? [];
+  return (
+    a.kt === b.kt &&
+    a.pk === b.pk &&
+    parents.length === (b.loc?.length ?? 0) &&
+    parents.every(({ kt, lk }, i) => kt === b.loc[i].kt && lk === b.loc[i].lk)
+  );
+}
+
+// Check the output of a successful Rust selection against this five-Item
+// fixture. It has exactly one statement and both entries name the same shop.
+// Rust still owns query validation, work limits and the response itself.
+function checkLedger(result, { query = ledger.query, directory = true, owner = true }) {
+  const [account, statement, first, second, merchant] = ledger.items;
+  const visible = (item) => (item.key.kt === 'merchant' ? directory : owner);
+  const root = ledger.items.find((item) => sameKey(item.key, query.root) && visible(item));
+  if (!root) return assertResult(result === null);
+  const links = {
+    statements: [statement],
+    entries: [first, second],
+    account: [account],
+    statement: [statement],
+    merchant: [merchant],
+  };
+  function visit(node, item, { select, expand = {} }) {
+    assertResult(sameKey(item.key, node.key));
+    assertResult(Object.keys(node.fields).length === select.length);
+    for (const field of select) assertResult(node.fields[field] === item[field]);
+    assertResult(Object.keys(node.edges).length === Object.keys(expand).length);
+    for (const [name, plan] of Object.entries(expand)) {
+      const { where = {}, offset = 0, limit = 10 } = plan;
+      const rows = links[name].filter(
+        (row) => visible(row) && Object.entries(where).every(([k, v]) => row[k] === v)
+      );
+      const end = offset + limit;
+      const expected = rows.slice(offset, end);
+      const { nodes, nextOffset } = node.edges[name];
+      assertResult(nextOffset === (end < rows.length ? end : null));
+      assertResult(Array.isArray(nodes) && nodes.length === expected.length);
+      expected.forEach((row, i) => visit(nodes[i], row, plan));
+    }
+  }
+  visit(result, root, query);
+}
 
 function checkMatch(result, directory) {
   // Transfers cannot rewrite this match. Refuse partial graphs and fail closed
@@ -26,16 +77,9 @@ function verified(execute, engine) {
   for (const directory of [true, false]) {
     const team = JSON.parse(execute(JSON.stringify({ task: 'team', directory })));
     checkMatch(team, directory);
-    const ledger = JSON.parse(execute(JSON.stringify({ task: 'ledger', directory })));
-    const entries = ledger.edges.statements.nodes[0].edges.entries.nodes;
-    if (
-      team.items.length !== 27 ||
-      entries.length !== 2 ||
-      entries[0].fields.amountMinor !== -1250 ||
-      entries[1].fields.amountMinor !== -2300 ||
-      entries.some((row) => row.edges.merchant.nodes.length !== (directory ? 1 : 0))
-    )
-      throw Error('WASM_RUNTIME');
+    assertResult(team.items.length === 27);
+    const request = { task: 'ledger', directory };
+    checkLedger(JSON.parse(execute(JSON.stringify(request))), request);
   }
   return { execute, engine };
 }
@@ -119,6 +163,7 @@ function evaluate({ execute, engine }, request) {
     throw Error(/budget|work limit/i.test(error) ? 'BUDGET' : 'INVALID_QUERY');
   }
   if (request.task === 'team') checkMatch(result, request.directory !== false);
+  if (request.task === 'ledger') checkLedger(result, request);
   return { result, engine };
 }
 
