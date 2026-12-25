@@ -1,4 +1,10 @@
+[![Fjell Fjell Cup · Example. Keep the score through a transfer.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/example-team.jpg)](https://getfjell.com/team.html)
+
+[Field guide](https://getfjell.com/team.html) · [Library map](https://getfjell.com/architecture.html) · [For agents](https://getfjell.com/agents.html)
+
 # Fjell · The transfer window
+
+> Learn how a transfer changes a roster while keeping the original match report. Replay the same move in another language.
 
 **Mina scored for Harbor. Then she signed for Summit. Who scored for Harbor?**
 
