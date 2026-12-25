@@ -1,0 +1,63 @@
+{
+  "format": "fjell.agent/1",
+  "id": "example-team",
+  "title": "Portable team example",
+  "role": "example-team",
+  "language": "general",
+  "distribution": {
+    "name": "example-team",
+    "channel": "example",
+    "version": null,
+    "entry": "AGENTS.md"
+  },
+  "decision": {
+    "when": "A player, a season registration and a past appearance have different identities. A transfer changes membership without changing historical credit.",
+    "skip": "A roster that never needs history can often use a simpler current-membership query.",
+    "boundary": "A reference to a player is independent of a registration's containment. Authorize both in a service and verify the observation time."
+  },
+  "integration": {
+    "surface": [
+      "tests/team.test.mjs",
+      "tests/team.rs",
+      "tests/test_team.py"
+    ],
+    "approach": "Keep the same fixture for all three implementations. Exercise the transfer in both directions across language boundaries before extending one representation.",
+    "discovery": "Start at the root of the checked-out project. Match its revision to the consuming lockfile or the example's edition."
+  },
+  "exercise": {
+    "task": "Capture an appearance before a transfer. Rebuild both the current roster and the match report after moving the player.",
+    "accept": "The current roster changes while the past appearance still points at the original registration.",
+    "reject": "Use the current club to compute old credit. The attribution comparison must catch the wrong owner even though total goals agree.",
+    "report": "Return two keys and a before-and-after credit table, then identify the join that would break the assertion."
+  },
+  "evidence": {
+    "repository": "https://github.com/fjellgrunn/example-team",
+    "revision": "d7742fcebf91f5da50d12950cb12a0a3000081a9",
+    "referenceVersion": null,
+    "path": "tests/contract.py",
+    "sha256": "45c392958c0560cfd50d61811a994eab49080caca9586a457c82a23d49ebf26c",
+    "url": "https://github.com/fjellgrunn/example-team/blob/d7742fcebf91f5da50d12950cb12a0a3000081a9/tests/contract.py",
+    "requirements": "This checks the TypeScript example. Check Rust and Python separately using the project instructions.",
+    "sourceCommands": [
+      "npm ci",
+      "npm test"
+    ]
+  },
+  "related": [
+    "types",
+    "contracts",
+    "time"
+  ],
+  "reading": {
+    "integration": "agent/use.md",
+    "test": "agent/verify.md",
+    "workflow": "agent/SKILL.md",
+    "api": "agent/api.md"
+  },
+  "permissions": {
+    "instructions": "advisory",
+    "externalWrites": false,
+    "productionData": false,
+    "exampleData": "synthetic"
+  }
+}
