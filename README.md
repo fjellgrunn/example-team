@@ -1,20 +1,10 @@
-[![Fjell Fjell Cup · Example. Keep the score through a transfer.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/example-team.jpg)](https://getfjell.com/team.html)
+# Update related Items and preserve historical queries
 
-[Field guide](https://getfjell.com/team.html) · [Library map](https://getfjell.com/architecture.html) · [For agents](https://getfjell.com/agents.html)
+Compare the same conditional write and graph query in TypeScript, Rust and Python. The application checks a revision, closes one registration and creates another. The original registration remains available to a query for an earlier match.
 
-# Fjell · The transfer window
+Each team has a registration numbered `0`. A complete key includes the season and team. The sample keeps a separate player key so a change of team does not change the identity of the player.
 
-> Learn how a transfer changes a roster while keeping the original match report. Replay the same move in another language.
-
-**Mina scored for Harbor. Then she signed for Summit. Who scored for Harbor?**
-
-Run a three-a-side soccer season in TypeScript, Rust or Python. The same eight
-players, two teams and six appearances travel between the programs. Every
-language runs its own Fjell graph query against the full game sheet.
-
-[Try the example](https://getfjell.com/team.html) ·
-[Learn the Item model](https://getfjell.com/items.html) ·
-[Run the checks](docs/playbooks.md) · [Agent instructions](AGENTS.md)
+[Run in a browser](https://getfjell.com/team.html) · [Item keys](https://getfjell.com/items.html) · [Fixture](fixtures/demo.json) · [Verification](docs/playbooks.md) · [Agent instructions](AGENTS.md)
 
 ## Run one program
 
@@ -95,7 +85,9 @@ shirt, then explicitly removes that test record. The deletion exercise is
 isolated from the game history. The TypeScript filesystem layout differs from
 the shared Python and Rust layout.
 
-## Carry a roster across storage boundaries
+<a id="carry-a-roster-across-storage-boundaries"></a>
+
+## Copy the Items through SQLite and a nested document
 
 With the Python environment active, run the built-in season or use **Download Items**
 on [the site](https://getfjell.com/team.html) and supply that file's path.
@@ -113,7 +105,9 @@ and cannot restore the dataset. The mapper rejects unknown fields, missing
 parents, duplicate keys, invalid intervals and a team absent from the match.
 Read the [SQL](fixtures/schema.sql) and [mapper](python/bridge.py).
 
-## What Fjell provides
+<a id="what-fjell-provides"></a>
+
+## Library operations and application rules
 
 | Responsibility | Implementation |
 | --- | --- |
@@ -125,11 +119,10 @@ Read the [SQL](fixtures/schema.sql) and [mapper](python/bridge.py).
 
 The fixture, code and static browser assets are public. The directory switch
 demonstrates filtering inside the graph. It cannot make local fixture data
-secret. Use server-side authentication and authorize each read and write in
-a real league. The in-memory example stages one snapshot at a time. It provides
+secret. A deployed service must authenticate the caller and authorize each read and write. The in-memory example stages one snapshot at a time. It provides
 no shared lock across processes. A production writer must allocate local
 numbers and commit a new signing, closure and revision in a single transaction.
-The sample's integer revision tracks the whole cup. Its clock is deterministic.
+The sample uses one integer revision for the entire dataset. Its clock is deterministic.
 
 ## Source and status
 
